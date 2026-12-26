@@ -1,0 +1,7 @@
+docs/               # 动效拆解文档（各家榜单逐个分析）
+playgrounds/        # 每个动效的独立 demo 页
+packages/           # 依赖库（motion-core / motion-scenes / motion-lottie）
+node_modules/
+dist/
+.DS_Store
+Thumbs.db
