@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>01 · 横滑一镜到底（QQ 音乐年度报告复刻）</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; overflow:hidden; background:#101314; font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif; }
+  #stage { position:fixed; inset:0; overflow:hidden; touch-action:none; cursor:grab; }
+  #stage.dragging { cursor:grabbing; }
+  /* 三层视差：后 0.2 / 中 0.5 / 前 1.0 运动系数 */
+  .layer { position:absolute; top:0; bottom:0; display:flex; will-change:transform; }
+  .layer.back  { filter:brightness(.45) blur(2px); }
+  .layer.mid   { filter:brightness(.75); }
+  .scene { position:relative; flex:0 0 auto; width:100vw; height:100%; }
+  /* 山形剪影层（背景装饰，纯 CSS） */
+  .scene .hills { position:absolute; left:0; right:0; bottom:0; height:46%; }
+  .hill { position:absolute; bottom:0; border-radius:50% 50% 0 0; }
+  .scene .moon { position:absolute; top:9%; right:16%; width:52px; height:52px; border-radius:50%;
+    background:radial-gradient(circle at 38% 34%, #fdf6dd, #e8d9a0 62%, #c9b877);
+    box-shadow:0 0 42px 12px rgba(253,246,221,.28); }
+  .scene .stars i { position:absolute; width:3px; height:3px; border-radius:50%; background:#fff;
+    opacity:.75; animation:twinkle 3.2s ease-in-out infinite; }
+  @keyframes twinkle { 0%,100%{opacity:.2; transform:scale(.7)} 50%{opacity:.95; transform:scale(1.25)} }
+  /* 中景：门 + 内容牌 */
+  .gate { position:absolute; top:26%; left:50%; transform:translateX(-50%); width:min(300px,64vw);
+    aspect-ratio:3/4; border-radius:14px 14px 4px 4px; overflow:hidden;
+    background:linear-gradient(180deg,#20262a,#181d20); border:1px solid #3a4249;
+    box-shadow:0 18px 60px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.04); }
+  .gate::before { content:''; position:absolute; inset:10px; border:1px solid rgba(230,220,190,.28);
+    border-radius:8px; }
+  .gate .lintel { position:absolute; top:0; left:0; right:0; height:34%;
+    background:linear-gradient(180deg,#2b3338,#232a2e);
+    display:flex; align-items:center; justify-content:center; }
+  .gate .lintel span { color:#d8cba0; font-size:clamp(14px,3.6vw,19px); letter-spacing:.5em; text-indent:.5em; }
+  .gate .glow { position:absolute; left:12%; right:12%; top:38%; bottom:12%;
+    background:radial-gradient(ellipse at 50% 70%, rgba(255,214,130,.32), rgba(255,214,130,.05) 62%);
+    animation:glowPulse 4.5s ease-in-out infinite; }
+  @keyframes glowPulse { 0%,100%{opacity:.55} 50%{opacity:1} }
+  .plaque { position:absolute; left:50%; transform:translateX(-50%); text-align:center; color:#c8cdd2; }
+  .plaque h2 { font-size:clamp(17px,4.6vw,24px); font-weight:600; color:#e8e4d8; letter-spacing:.28em; text-indent:.28em; }
+  .plaque p  { margin-top:10px; font-size:clamp(11px,3vw,13px); color:#9aa2a9; letter-spacing:.12em; }
+  /* 展品：玻璃质感数字艺术品（致敬结果页入场） */
+  .artifact { position:absolute; left:50%; top:50%; transform:translate(-50%,-56%);
+    width:min(210px,52vw); aspect-ratio:1; border-radius:26%;
+    background:
+      radial-gradient(circle at 30% 26%, rgba(255,255,255,.85), rgba(255,255,255,.06) 42%),
+      conic-gradient(from 210deg, #2e6de6, #7a3ce6, #d84fc0, #f5a23c, #2e6de6);
+    box-shadow:0 24px 70px rgba(90,60,230,.42), inset 0 0 30px rgba(255,255,255,.22);
+    display:flex; align-items:center; justify-content:center;
+    animation:floaty 6s ease-in-out infinite; }
+  .artifact::after { content:''; position:absolute; inset:0; border-radius:26%; opacity:.5;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+    mix-blend-mode:overlay; }
+  .artifact b { position:relative; z-index:1; font-size:clamp(40px,11vw,58px); font-weight:800; color:#fff;
+    text-shadow:0 3px 16px rgba(0,0,0,.35); font-variant-numeric:tabular-nums; }
+  @keyframes floaty { 0%,100%{transform:translate(-50%,-56%) translateY(0)} 50%{transform:translate(-50%,-56%) translateY(-9px)} }
+  /* 数字滚动（每个场景的大数字） */
+  .stat { position:absolute; left:50%; transform:translateX(-50%); bottom:12%; text-align:center; color:#e6e9ec; }
+  .stat .num { font-size:clamp(34px,9vw,52px); font-weight:800; color:#f3e9c8; font-variant-numeric:tabular-nums; }
+  .stat .num small { font-size:.45em; color:#c9b877; margin-left:2px; }
+  .stat .label { margin-top:6px; font-size:clamp(11px,3vw,13px); color:#9aa2a9; letter-spacing:.2em; }
+  /* 前景：两侧暗角 + 进度点 */
+  .vignette { position:fixed; inset:0; pointer-events:none;
+    background:radial-gradient(ellipse at 50% 46%, transparent 55%, rgba(0,0,0,.5)); }
+  #dots { position:fixed; left:50%; bottom:26px; transform:translateX(-50%); display:flex; gap:9px; }
+  #dots i { width:7px; height:7px; border-radius:50%; background:#4a5258; transition:.25s; }
+  #dots i.on { background:#f3e9c8; box-shadow:0 0 10px rgba(243,233,200,.7); }
+  #hint { position:fixed; top:20px; left:50%; transform:translateX(-50%); color:#7d868d;
+    font-size:12px; letter-spacing:.15em; transition:opacity .6s; }
+  /* 滚轮平滑插值 */
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="vignette"></div>
+<div id="dots"></div>
+<div id="hint">← 拖动 / 滚轮 · 横滑一镜到底 →</div>
+
+<script>
+// ===== 场景数据（三景分层：hills=远景 / gate=中景 / artifact/stat=前景）=====
+const scenes = [
+  { title:'入场 · 序厅',  sub:'SCENE I',   bg:'#141a1d', hills:['#1d2427','#171d20'], num:365,   unit:'天',   label:'与音乐同行', gate:'序厅' },
+  { title:'听歌 · 总览',  sub:'SCENE II',  bg:'#121a22', hills:['#1a2630','#141d26'], num:21048, unit:'分钟', label:'全年聆听时长', gate:'总览' },
+  { title:'最爱 · 一曲',  sub:'SCENE III', bg:'#1a1420', hills:['#281d33','#1e1626'], num:412,   unit:'遍',   label:'单曲循环之最', gate:'珍藏' },
+  { title:'深夜 · 相伴',  sub:'SCENE IV',  bg:'#131722', hills:['#1b2231','#151a26'], num:96,    unit:'次',   label:'凌晨 still awake', gate:'夜厅' },
+];
+const stage = document.getElementById('stage');
+const dots  = document.getElementById('dots');
+const hint  = document.getElementById('hint');
+
+// ===== 构建 DOM（三景分图层）=====
+const layerEls = {};
+for (const depth of ['back','mid','front']) {
+  const layer = document.createElement('div');
+  layer.className = 'layer ' + (depth === 'front' ? '' : depth);
+  stage.appendChild(layer);
+  layerEls[depth] = layer;
+}
+const scenesEls = [];
+scenes.forEach((s, idx) => {
+  // 远景层：山 + 星星 + 月亮（每场景一份，横向排开）
+  const back = document.createElement('div');
+  back.className = 'scene';
+  back.style.background = s.bg;
+  back.innerHTML = `<div class="moon" style="${idx%2?'right:auto;left:14%;':''}"></div>
+    <div class="stars">${Array.from({length:14},() =>
+      `<i style="left:${4+Math.random()*92}%;top:${3+Math.random()*34}%;
+        animation-delay:${-Math.random()*3.2}s"></i>`).join('')}</div>
+    <div class="hills">
+      <div class="hill" style="left:-12%;width:64%;height:${62+Math.random()*26}%;background:${s.hills[0]}"></div>
+      <div class="hill" style="right:-14%;width:70%;height:${48+Math.random()*30}%;background:${s.hills[1]}"></div>
+    </div>`;
+  layerEls.back.appendChild(back);
+
+  // 中景层：门
+  const mid = document.createElement('div');
+  mid.className = 'scene';
+  mid.innerHTML = `<div class="gate"><div class="lintel"><span>${s.gate}</span></div><div class="glow"></div></div>
+    <div class="plaque" style="top:13%"><h2>${s.title}</h2><p>${s.sub}</p></div>`;
+  layerEls.mid.appendChild(mid);
+
+  // 前景层：玻璃数字艺术品 + 统计数字
+  const front = document.createElement('div');
+  front.className = 'scene';
+  front.innerHTML = `
+    <div class="artifact" data-count="${s.num}"><b>0</b></div>
+    <div class="stat">
+      <div class="num"><span data-target="${s.num}">0</span><small>${s.unit}</small></div>
+      <div class="label">${s.label}</div>
+    </div>`;
+  layerEls.front.appendChild(front);
+  scenesEls.push(front);
+});
+
+// 进度点
+scenes.forEach(() => dots.appendChild(document.createElement('i')));
+const dotEls = dots.children;
+
+// ===== 布局：所有场景横向排开 =====
+const total = scenes.length;
+function layout() {
+  for (const depth of ['back','mid','front']) {
+    [...layerEls[depth].children].forEach((el, i) => { el.style.left = i * 100 + 'vw'; });
+  }
+}
+layout();
+addEventListener('resize', layout);
+
+// ===== 平滑插值滚动（scroll 驱动 translateX，三层不同系数）=====
+const PARALLAX = { back:.25, mid:.55, front:1 };   // 运动系数：后景最小
+const EASE = t => 1 - Math.pow(1 - t, 3);          // cubic ease-out
+let target = 0, current = -1, raf = null;
+const vw = () => innerWidth;
+
+function apply() {
+  current += (target - current) * 0.14;
+  if (Math.abs(target - current) < .001) current = target;
+  for (const depth of ['back','mid','front']) {
+    layerEls[depth].style.transform = `translateX(${-current * PARALLAX[depth]}vw)`;
+  }
+  // 场景入场进度：进入视口 15%~55% 区间时触发数字滚动与玻璃件浮现
+  scenesEls.forEach((el, i) => {
+    const local = current - i * 100;              // 该场景在视口中的偏移（vw）
+    const t = Math.min(1, Math.max(0, (15 - Math.abs(local)) / 40));
+    enter(el, EASE(t));
+  });
+  // 进度点
+  const active = Math.round(target / 100);
+  [...dotEls].forEach((d, i) => d.classList.toggle('on', i === active));
+  raf = Math.abs(target - current) > .001 ? requestAnimationFrame(apply) : null;
+}
+function kick() { if (!raf) raf = requestAnimationFrame(apply); }
+
+// ===== 进入动画：数字滚动 + 玻璃件浮现 =====
+function enter(sceneEl, t) {
+  const art = sceneEl.querySelector('.artifact');
+  if (art) {
+    const s = .6 + .4 * t;
+    art.style.opacity = t;
+    art.style.transform = `translate(-50%,-56%) scale(${s})`;
+  }
+  const numEl = sceneEl.querySelector('.num span');
+  if (numEl) {
+    const targetNum = +numEl.dataset.target;
+    const shown = Math.round(targetNum * t);
+    if (numEl.textContent !== String(shown)) {
+      numEl.textContent = shown.toLocaleString('zh-CN').replace(/,/g, ',') || '0';
+    }
+  }
+}
+
+// ===== 输入：拖动 + 滚轮 + 键盘 =====
+function clamp(v) { return Math.min((total - 1) * 100, Math.max(0, v)); }
+let dragging = false, startX = 0, startTarget = 0, moved = false;
+stage.addEventListener('pointerdown', e => {
+  dragging = true; moved = false; startX = e.clientX; startTarget = target;
+  stage.classList.add('dragging'); stage.setPointerCapture(e.pointerId);
+  hint.style.opacity = 0;
+});
+stage.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  const dx = (e.clientX - startX) / vw() * 100;
+  if (Math.abs(dx) > 2) moved = true;
+  target = clamp(startTarget - dx);
+  kick();
+});
+stage.addEventListener('pointerup', e => {
+  dragging = false; stage.classList.remove('dragging');
+  if (moved) snap();
+});
+addEventListener('wheel', e => {
+  hint.style.opacity = 0;
+  target = clamp(target + (e.deltaY > 0 ? 100 : -100));
+  kick();
+}, { passive:true });
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') { target = clamp(target + 100); }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { target = clamp(target - 100); }
+  else return;
+  hint.style.opacity = 0; kick();
+});
+function snap() { target = clamp(Math.round(target / 100) * 100); kick(); }
+
+// 初始：第一场景数字滚入
+setTimeout(() => { enter(scenesEls[0], 1); }, 350);
+kick();
+</script>
+</body>
+</html>
